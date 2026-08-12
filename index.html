@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>WebSocket Live Test Rig</title>
+
+  <style>
+    body {
+      font-family: sans-serif;
+      padding: 20px;
+      background: #121212;
+      color: #fff;
+    }
+
+    #log {
+      background: #000;
+      padding: 10px;
+      height: 300px;
+      overflow-y: auto;
+      border: 1px solid #333;
+      white-space: pre-wrap;
+    }
+
+    .status-on {
+      color: #00ff00;
+    }
+
+    .status-off {
+      color: #ff0000;
+    }
+
+    input {
+      padding: 10px;
+      width: 300px;
+      background: #222;
+      color: #fff;
+      border: 1px solid #555;
+    }
+
+    button {
+      padding: 10px 15px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>WebSocket Broadcast Console</h1>
+
+  <p id="status" class="status-off">
+    Connecting...
+  </p>
+
+  <form id="message-form">
+    <input
+      id="message-input"
+      type="text"
+      placeholder="Send message..."
+      required
+    />
+
+    <button type="submit">
+      Send Message
+    </button>
+  </form>
+
+  <h3>Live Stream Logs:</h3>
+
+  <pre id="log"></pre>
+
+  <script>
+    const statusEl = document.getElementById("status");
+    const log = document.getElementById("log");
+    const input = document.getElementById("message-input");
+    const form = document.getElementById("message-form");
+
+    // 1. Initiate the WebSocket Handshake
+    const socket = new WebSocket("ws://localhost:8080");
+
+    // Function to add messages to the log
+    const appendLog = (label, message) => {
+      const time = new Date().toLocaleTimeString();
+
+      log.textContent += `[${time}] ${label} ${message}\n`;
+
+      // Automatically scroll to the latest message
+      log.scrollTop = log.scrollHeight;
+    };
+
+    // 2. Connection Established
+    socket.addEventListener("open", () => {
+      statusEl.textContent = "CONNECTED: ws://localhost:8080";
+      statusEl.className = "status-on";
+
+      appendLog(
+        "[SYSTEM]",
+        "Tunnel Established."
+      );
+    });
+
+    // 3. Connection Closed
+    socket.addEventListener("close", () => {
+      statusEl.textContent = "DISCONNECTED";
+      statusEl.className = "status-off";
+
+      appendLog(
+        "[SYSTEM]",
+        "Tunnel Collapsed."
+      );
+    });
+
+    // 4. Handle incoming messages from server
+    socket.addEventListener("message", (event) => {
+      appendLog(
+        "[RECEIVED]",
+        event.data
+      );
+    });
+
+    // 5. Handle WebSocket errors
+    socket.addEventListener("error", (error) => {
+      appendLog(
+        "[ERROR]",
+        "WebSocket connection error."
+      );
+
+      console.error("WebSocket Error:", error);
+    });
+
+    // 6. Send message to WebSocket server
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      // Make sure WebSocket is connected
+      if (socket.readyState !== WebSocket.OPEN) {
+        appendLog(
+          "[ERROR]",
+          "WebSocket is not connected."
+        );
+
+        return;
+      }
+
+      const msg = input.value.trim();
+
+      if (!msg) {
+        return;
+      }
+
+      // Send message to server
+      socket.send(msg);
+
+      appendLog(
+        "[SENT]",
+        msg
+      );
+
+      // Clear input
+      input.value = "";
+      input.focus();
+    });
+  </script>
+
+</body>
+</html>
